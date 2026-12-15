@@ -8,6 +8,7 @@
 </head>
 <body>
 <title>Console Binaurale</title>
+<meta name="claude:search" content="Console per comporre suoni binaurali e di rilassamento nel browser: scegli un preset, regola battimento, tappeti, melodia e fondi naturali o cosmici. Tema notturno a vetro su cielo stellato; durante l'ascolto foto di paesaggi si alternano e dopo 15 secondi i comandi spariscono in modalità immersiva. Simile a un generatore di musica per meditazione e sonno.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: console notturna in tema Cosmo profondo: pannelli di vetro su un cielo stellato che brilla e scorre lentamente. Barra di trasporto e onde in alto, preset, poi tre schede (Suono, Fondi, Condividi) con moduli a griglia. Tema scuro scelto di proposito: si usa la sera. */
@@ -216,9 +217,24 @@ input[type=range]::-webkit-slider-thumb{background:#fff;border-color:#0b1226;box
 .gd summary:focus-visible{outline:2px solid var(--right);outline-offset:-4px;border-radius:20px}
 .gd-in{gap:20px;padding:0 22px 22px;align-items:start}
 .gd-in ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px}
+.scenes{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity 2.5s ease}
+body.scn .scenes{opacity:1}
+.scene{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 3s ease}
+.scene.on{opacity:1}
+.scenes::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(2,4,12,.45),rgba(2,4,12,.78));transition:opacity 1.5s ease}
+body.imm .scenes::after{opacity:.28}
+.cosmos canvas{transition:opacity 2.5s ease}
+body.scn .cosmos canvas{opacity:0}
+.wrap{transition:opacity 1.2s ease}
+body.imm .wrap{opacity:0;pointer-events:none}
+body.imm{cursor:none}
+.immhint{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3;padding:8px 16px;border-radius:999px;background:rgba(2,4,12,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:rgba(232,241,255,.88);font-size:.85rem;white-space:nowrap;opacity:0;transition:opacity 1s ease;pointer-events:none}
+body.imm .immhint.show{opacity:1}
 </style>
 
 <div class="cosmos" aria-hidden="true"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><canvas id="sky"></canvas></div>
+<div class="scenes" aria-hidden="true"><div class="scene" id="scnA"></div><div class="scene" id="scnB"></div></div>
+<div class="immhint" id="immHint" aria-hidden="true"></div>
 <div class="wrap">
   <h1>Console Binaurale</h1>
 
@@ -262,7 +278,7 @@ input[type=range]::-webkit-slider-thumb{background:#fff;border-color:#0b1226;box
           <li><strong>Minori:</strong> possono usarla solo con la supervisione di un adulto.</li>
           <li><strong>Uso libero e senza garanzie.</strong> La console è gratuita e fornita così com'è: la usi sotto la tua responsabilità.</li>
           <li><strong>Privacy:</strong> questa console non raccoglie dati, non usa cookie e non invia nulla. Ricorda le tue impostazioni e i suoni che salvi solo nel tuo browser. Il servizio che ospita la pagina può registrare dati tecnici di accesso, come l'indirizzo IP, secondo la propria informativa.</li>
-          <li><strong>Chi l'ha creata e diritti:</strong> © 2026 Alessandro Gurini, creata con Claude di Anthropic. Puoi usare liberamente la console da questo link. Non è consentito copiarla o modificarla senza autorizzazione.</li>
+          <li><strong>Chi l'ha creata e diritti:</strong> © 2026 Alessandro Gurini, creata con Claude di Anthropic. Puoi usare liberamente la console da questo link. Non è consentito copiarla o modificarla senza autorizzazione. Foto di sfondo da Pexels, con licenza gratuita.</li>
         </ul>
         <div class="tblwrap">
           <table class="tbl">
@@ -1078,7 +1094,7 @@ async function play(){
   statusEl.textContent="In ascolto";
   tick=setInterval(updateClock,500);
   if(TOUCH){statusEl.textContent=ST_PREP;scheduleRender(2500)}
-  startViz();
+  startViz();scenesOn();
 }
 function stop(){
   if(!ctx)return;
@@ -1089,7 +1105,7 @@ function stop(){
   ctx=null;eng=null;clearInterval(tick);
   showIcon(false);mediaSession(false);
   statusEl.textContent="In pausa";
-  stopViz();
+  stopViz();scenesOff();
 }
 /* ---------- telefoni: audio stabile ----------
    Il calcolo dal vivo su telefono può scricchiolare (app chiusa, o picchi di lavoro).
@@ -1272,6 +1288,7 @@ $("saveName").addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDef
 renderMine();
 
 /* ---------- cielo stellato: brilla e scorre piano ---------- */
+let skyCtl=null;
 (function sky(){try{
   const cv=document.getElementById("sky");if(!cv||!cv.getContext)return;
   const g=cv.getContext("2d");
@@ -1317,8 +1334,72 @@ renderMine();
   function loop(ts){if(ts-last<1000/FPS){raf=requestAnimationFrame(loop);return}last=ts;try{draw(ts);raf=requestAnimationFrame(loop)}catch(e){}}
   build();draw(performance.now());
   if(!calm)raf=requestAnimationFrame(loop);
+  skyCtl={pause(){cancelAnimationFrame(raf);raf=0},resume(){if(!calm&&!raf)raf=requestAnimationFrame(loop)}};
   let rt=0;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{try{build();draw(performance.now())}catch(e){}},200)});
 }catch(e){/* senza stelle la console funziona lo stesso */}})();
+
+/* ---------- sfondi fotografici e modalità immersiva ----------
+   Mentre ascolti, foto ferme che si alternano con una dissolvenza lenta.
+   Dopo 15 secondi senza toccare nulla i comandi spariscono e resta solo la foto. */
+const SCN_N=12,SCN_HOLD=45000,IMM_AFTER=15000;
+const scnEls=[$("scnA"),$("scnB")],immHint=$("immHint");
+let scnFront=0,scnOrder=[],scnPos=0,scnTimer=0,scnOn=false,scnGen=0,scnCur=-1,scnVar="";
+immHint.textContent=TOUCH?"Tocca lo schermo per tornare ai comandi":"Muovi il mouse per tornare ai comandi";
+function scnVariant(){return innerHeight>innerWidth?"m":"d"}
+function scnUrl(i){return "sfondi/s"+String(i+1).padStart(2,"0")+scnVariant()+".webp"}
+function scnShuffle(){
+  const a=[...Array(SCN_N).keys()];
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  if(a[0]===scnCur)[a[0],a[1]]=[a[1],a[0]];
+  return a;
+}
+function scnLoad(url){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const d=im.decode?im.decode().catch(()=>{}):Promise.resolve();d.then(()=>ok())};im.onerror=ko;im.src=url})}
+async function scnShow(i){
+  const g=scnGen,url=scnUrl(i);
+  try{await scnLoad(url)}catch(e){return}
+  if(g!==scnGen||!scnOn)return;
+  const back=scnEls[1-scnFront];
+  back.style.backgroundImage='url("'+url+'")';back.classList.add("on");
+  scnEls[scnFront].classList.remove("on");scnFront=1-scnFront;scnCur=i;scnVar=scnVariant();
+}
+function scnNext(){
+  clearTimeout(scnTimer);scnTimer=setTimeout(scnNext,SCN_HOLD);
+  if(document.hidden&&scnCur>=0)return; /* schermo spento: nessun download inutile */
+  if(scnPos>=scnOrder.length){scnOrder=scnShuffle();scnPos=0}
+  scnShow(scnOrder[scnPos++]);
+}
+function scenesOn(){
+  if(scnOn)return;scnOn=true;scnGen++;
+  document.body.classList.add("scn");scnNext();immArm();
+  setTimeout(()=>{if(scnOn&&skyCtl)skyCtl.pause()},2800);
+}
+function scenesOff(){
+  if(!scnOn)return;scnOn=false;scnGen++;
+  clearTimeout(scnTimer);clearTimeout(immTimer);immExit();
+  document.body.classList.remove("scn");if(skyCtl)skyCtl.resume();
+}
+addEventListener("resize",()=>{if(scnOn&&scnCur>=0&&scnVariant()!==scnVar)scnShow(scnCur)});
+
+let immTimer=0,imm=false,swallow=0,mx=null,my=null;
+function immArm(){clearTimeout(immTimer);if(scnOn)immTimer=setTimeout(immEnter,IMM_AFTER)}
+function immEnter(){
+  if(!scnOn||imm)return;
+  const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=="range"){immArm();return}
+  imm=true;document.body.classList.add("imm");
+  immHint.classList.add("show");setTimeout(()=>immHint.classList.remove("show"),4500);
+}
+function immExit(){if(!imm)return;imm=false;document.body.classList.remove("imm");immHint.classList.remove("show")}
+function activity(ev){
+  if(imm){if(ev.type==="pointerdown"||ev.type==="touchstart")swallow=Date.now();immExit()}
+  immArm();
+}
+["pointerdown","touchstart","keydown","wheel","scroll"].forEach(t=>addEventListener(t,activity,{passive:true,capture:true}));
+addEventListener("mousemove",ev=>{
+  if(mx===null){mx=ev.clientX;my=ev.clientY;return}
+  if(Math.abs(ev.clientX-mx)+Math.abs(ev.clientY-my)>12){mx=ev.clientX;my=ev.clientY;activity(ev)}
+},{passive:true});
+/* il tocco che fa tornare i comandi non deve anche premere un pulsante */
+addEventListener("click",ev=>{if(swallow&&Date.now()-swallow<700){ev.preventDefault();ev.stopPropagation();swallow=0}},true);
 
 sizeCanvas();render();
 
