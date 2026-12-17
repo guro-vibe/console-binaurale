@@ -232,7 +232,9 @@ body.imm{cursor:none}
 body.imm .immhint.show{opacity:1}
 /* telefoni: con le foto niente vetro sfocato e niente dissolvenza della pagina, sono i lavori che pesano di più */
 @media (pointer:coarse){
-  body.scn .transport,body.scn canvas#viz,body.scn .mod,body.scn .tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(8,14,32,.8)}
+  .scenes,.scene,.scenes::after,.cosmos canvas{transition:none}
+  body.scn:not(.imm) .scenes{opacity:0}
+  body.scn:not(.imm) .cosmos canvas{opacity:1}
   .immhint{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(2,4,12,.62)}
   .wrap{transition:none}
   body.imm .wrap{visibility:hidden}
@@ -1380,13 +1382,14 @@ function scnNext(){
   if(scnPos>=scnOrder.length){scnOrder=scnShuffle();scnPos=0}
   scnShow(scnOrder[scnPos++]);
 }
+const NOFOTO=/[?&]foto=0/.test(location.search); /* prova: ?foto=0 spegne le foto */
 function scenesOn(){
-  if(scnOn)return;
+  if(scnOn||NOFOTO)return;
   /* telefono: le foto partono solo quando l'audio stabile è pronto */
   if(TOUCH&&(BG.mode!=="loop"||BG.rendering)){clearTimeout(scnWait);if(ctx)scnWait=setTimeout(scenesOn,1000);return}
   scnOn=true;scnGen++;
   document.body.classList.add("scn");scnNext();immArm();
-  setTimeout(()=>{if(scnOn&&skyCtl)skyCtl.pause()},2800);
+  if(!TOUCH)setTimeout(()=>{if(scnOn&&skyCtl)skyCtl.pause()},2800);
 }
 function scenesOff(){
   clearTimeout(scnWait);
@@ -1401,10 +1404,10 @@ function immArm(){clearTimeout(immTimer);if(scnOn)immTimer=setTimeout(immEnter,I
 function immEnter(){
   if(!scnOn||imm)return;
   const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.type!=="range"){immArm();return}
-  imm=true;document.body.classList.add("imm");cancelAnimationFrame(raf);raf=0; /* onde nascoste: non disegnarle */
+  imm=true;document.body.classList.add("imm");cancelAnimationFrame(raf);raf=0;if(TOUCH&&skyCtl)skyCtl.pause(); /* onde nascoste: non disegnarle */
   immHint.classList.add("show");setTimeout(()=>immHint.classList.remove("show"),4500);
 }
-function immExit(){if(!imm)return;imm=false;document.body.classList.remove("imm");immHint.classList.remove("show");if(ctx&&!reduce&&!raf)raf=requestAnimationFrame(frame)}
+function immExit(){if(!imm)return;imm=false;document.body.classList.remove("imm");immHint.classList.remove("show");if(ctx&&!reduce&&!raf)raf=requestAnimationFrame(frame);if(TOUCH&&skyCtl)skyCtl.resume()}
 function activity(ev){
   if(imm){if(ev.type==="pointerdown"||ev.type==="touchstart")swallow=Date.now();immExit()}
   immArm();
