@@ -236,6 +236,8 @@ body.imm .immhint.show{opacity:1}
   body.scn:not(.imm) .scenes{opacity:0}
   body.scn:not(.imm) .cosmos canvas{opacity:1}
   .immhint{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(2,4,12,.62)}
+  /* telefono: niente vetro sfocato, è il lavoro grafico che più toglie fiato all'audio */
+  .transport,canvas#viz,.mod,.tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(135deg,rgba(22,34,70,.78),rgba(8,14,32,.84))}
   .wrap{transition:none}
   body.imm .wrap{visibility:hidden}
 }
@@ -1305,7 +1307,8 @@ let skyCtl=null;
   const cv=document.getElementById("sky");if(!cv||!cv.getContext)return;
   const g=cv.getContext("2d");
   const touch=(()=>{try{return matchMedia("(pointer: coarse)").matches}catch(e){return false}})();
-  const calm=(()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}})();
+  /* telefono: cielo disegnato una volta sola e fermo, così l'audio ha tutto il processore */
+  const calm=touch||(()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}})();
   let W=0,H=0,dpr=1,stars=[],big=[],dust=[],raf=0,last=0;
   let seed=11;const r=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
   /* bagliore pre-disegnato: costa molto meno che sfocare ogni stella */
