@@ -2,7 +2,7 @@
 
 Console per comporre suoni binaurali e di rilassamento direttamente nel browser. Gratuita, senza registrazione, nessun dato raccolto.
 
-**Usala qui:** https://guro-vibe.github.io/console-binaurale/
+**Usala qui:** https://console-binaurale.vercel.app/
 
 Ascolta in cuffia. Non è un dispositivo medico: leggi le avvertenze nella console.
 
